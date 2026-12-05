@@ -30,6 +30,18 @@ jobs:
         run: |
           godot --headless --verbose --import || true
 
+      - name: Check GDScript syntax
+        shell: bash
+        run: |
+          for f in scripts/*.gd; do
+            echo "=== Checking $f ==="
+            MSYS_NO_PATHCONV=1 godot --headless --path . --check-only --script "res://$f" 2>&1 | tee -a check.log
+          done
+          if grep -E "SCRIPT ERROR:|Parse Error:" check.log; then
+            echo "GDScript check failed!"
+            exit 1
+          fi
+
       - name: Export Windows EXE
         shell: bash
         run: |
