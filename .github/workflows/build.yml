@@ -1,0 +1,50 @@
+name: Build Godot Windows EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build Windows Desktop (Godot 4.7.2)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.7.2 + Export Templates
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: '4.7.2'
+          use-dotnet: false
+          include-templates: true
+
+      - name: Verify Godot
+        shell: bash
+        run: godot --version
+
+      - name: Headless Import Project
+        shell: bash
+        run: |
+          godot --headless --verbose --import || true
+
+      - name: Export Windows EXE
+        shell: bash
+        run: |
+          mkdir -p build
+          godot --headless --verbose --export-release "Windows Desktop" build/BodycamViperSwamp.exe 2>&1 | tee export.log
+          if grep -E "SCRIPT ERROR:|Parse Error:" export.log; then
+            echo "Detected GDScript error during export!"
+            exit 1
+          fi
+          test -s build/BodycamViperSwamp.exe
+          ls -lh build/BodycamViperSwamp.exe
+
+      - name: Upload Windows Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BodycamViperSwamp-Windows
+          path: build/BodycamViperSwamp.exe
+          if-no-files-found: error
