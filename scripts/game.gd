@@ -6,7 +6,7 @@ const WorldBuilder := preload("res://scripts/world_builder.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const SnakeScript := preload("res://scripts/snake.gd")
 
-const PIXEL_LEVELS := [4, 3, 2, 1]
+const PIXEL_LEVELS: Array[int] = [4, 3, 2, 1]
 var pixel_idx := 0
 
 var textures: Dictionary
@@ -164,7 +164,6 @@ float bayer4(vec2 pos) {
 }
 
 void fragment() {
-	// Bodycam subtle barrel lens warp
 	vec2 uv = SCREEN_UV - 0.5;
 	float r2 = dot(uv, uv);
 	vec2 d_uv = uv * (1.0 + 0.14 * r2) + 0.5;
@@ -172,27 +171,22 @@ void fragment() {
 	if (d_uv.x < 0.0 || d_uv.x > 1.0 || d_uv.y < 0.0 || d_uv.y > 1.0) {
 		COLOR = vec4(0.01, 0.01, 0.015, 1.0);
 	} else {
-		// Edge chromatic aberration
 		float ca = r2 * 0.0055;
 		float r = texture(screen_tex, d_uv + vec2(ca, 0.0)).r;
 		float g = texture(screen_tex, d_uv).g;
 		float b = texture(screen_tex, d_uv - vec2(ca, 0.0)).b;
 		vec3 col = vec3(r, g, b);
 
-		// Ordered pixel-aligned Bayer 4x4 dithering + slight quantization
 		vec2 px = floor(FRAGCOORD.xy / max(pixel_scale, 1.0));
 		float dither = (bayer4(px) - 0.5) * 0.045;
 		col = floor((col + dither) * 28.0 + 0.5) / 28.0;
 
-		// Faint CMOS grain
 		float grain = fract(sin(dot(px, vec2(12.9898, 78.233)) + time_sec * 17.0) * 43758.5453);
 		col += (grain - 0.5) * 0.025;
 
-		// Optical lens vignette + rounded corners
 		float vig = smoothstep(0.74, 0.24, length(uv));
 		col *= mix(0.32, 1.0, vig);
 
-		// Red venom/bite pulse
 		col = mix(col, vec3(0.75, 0.04, 0.04), damage_pulse * (0.45 + 0.45 * (1.0 - vig)));
 		COLOR = vec4(clamp(col, 0.0, 1.0), 1.0);
 	}
@@ -216,7 +210,6 @@ func _build_hud() -> void:
 	var mono := SystemFont.new()
 	mono.font_names = PackedStringArray(["Consolas", "Courier New", "monospace"])
 
-	# Top-Left: Axon/Bodycam Timestamp & REC badge
 	lbl_rec = Label.new()
 	lbl_rec.position = Vector2(24, 18)
 	lbl_rec.add_theme_font_override("font", mono)
@@ -227,7 +220,6 @@ func _build_hud() -> void:
 	lbl_rec.add_theme_constant_override("shadow_offset_y", 2)
 	hud_layer.add_child(lbl_rec)
 
-	# Top-Right: Wave / Hostiles / Score
 	lbl_wave = Label.new()
 	lbl_wave.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	lbl_wave.position = Vector2(-340, 18)
@@ -241,7 +233,6 @@ func _build_hud() -> void:
 	lbl_wave.add_theme_constant_override("shadow_offset_y", 2)
 	hud_layer.add_child(lbl_wave)
 
-	# Bottom-Left: HP Bar & Status
 	var hp_bg := ColorRect.new()
 	hp_bg.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hp_bg.position = Vector2(24, -46)
@@ -263,7 +254,6 @@ func _build_hud() -> void:
 	lbl_hp.add_theme_color_override("font_color", Color(0.92, 0.96, 0.92))
 	hud_layer.add_child(lbl_hp)
 
-	# Bottom-Right: Ammo & Pixel/Cam Mode Hint
 	lbl_ammo = Label.new()
 	lbl_ammo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	lbl_ammo.position = Vector2(-290, -82)
@@ -284,7 +274,6 @@ func _build_hud() -> void:
 	lbl_mode.add_theme_color_override("font_color", Color(0.75, 0.80, 0.78, 0.85))
 	hud_layer.add_child(lbl_mode)
 
-	# Kill / Wave Feed
 	lbl_feed = Label.new()
 	lbl_feed.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	lbl_feed.position = Vector2(-240, 82)
@@ -295,7 +284,6 @@ func _build_hud() -> void:
 	lbl_feed.add_theme_color_override("font_color", Color(1.0, 0.75, 0.25))
 	hud_layer.add_child(lbl_feed)
 
-	# Minimal Center Dot + Hitmarker
 	crosshair_dot = ColorRect.new()
 	crosshair_dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	crosshair_dot.position = Vector2(-2, -2)
@@ -314,7 +302,6 @@ func _build_hud() -> void:
 	hitmarker_lbl.add_theme_font_size_override("font_size", 24)
 	hud_layer.add_child(hitmarker_lbl)
 
-	# Briefing / Pause / Game Over Overlay
 	center_overlay = ColorRect.new()
 	center_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center_overlay.color = Color(0.02, 0.03, 0.04, 0.72)
@@ -355,6 +342,7 @@ func _build_hud() -> void:
 
 func _init_world() -> void:
 	for child in world_root.get_children():
+		world_root.remove_child(child)
 		child.queue_free()
 	pickups.clear()
 
@@ -496,7 +484,7 @@ func _on_player_died() -> void:
 
 func _cycle_pixels() -> void:
 	pixel_idx = (pixel_idx + 1) % PIXEL_LEVELS.size()
-	var sc := PIXEL_LEVELS[pixel_idx]
+	var sc: int = PIXEL_LEVELS[pixel_idx]
 	viewport_container.stretch_shrink = sc
 	post_fx_mat.set_shader_parameter("pixel_scale", float(sc))
 	_update_mode_label()
@@ -506,8 +494,9 @@ func _on_cam_mode_changed(_is_bodycam: bool) -> void:
 	_update_mode_label()
 
 func _update_mode_label() -> void:
-	var cam_txt := "BODYCAM" if player.bodycam_mode else "CLASSIC"
-	lbl_mode.text = "КАМЕРА[C]: %s  |  ПИКСЕЛИ[P]: %dX  |  ФОНАРЬ[F]" % [cam_txt, PIXEL_LEVELS[pixel_idx]]
+	var cam_txt: String = "BODYCAM" if player.bodycam_mode else "CLASSIC"
+	var sc: int = PIXEL_LEVELS[pixel_idx]
+	lbl_mode.text = "КАМЕРА[C]: %s  |  ПИКСЕЛИ[P]: %dX  |  ФОНАРЬ[F]" % [cam_txt, sc]
 
 func _show_feed(txt: String) -> void:
 	lbl_feed.text = txt
@@ -544,7 +533,6 @@ func _process(delta: float) -> void:
 	damage_flash = maxf(0.0, damage_flash - delta * 2.4)
 	post_fx_mat.set_shader_parameter("damage_pulse", damage_flash)
 
-	# Bodycam REC timer blink
 	var mins := int(uptime_sec) / 60
 	var secs := int(uptime_sec) % 60
 	var rec_dot := "●" if fmod(uptime_sec, 1.0) < 0.55 else "○"
@@ -565,13 +553,11 @@ func _process(delta: float) -> void:
 	if not game_started or get_tree().paused:
 		return
 
-	# Flicker campfire & emergency beacon
 	if fire_light != null:
 		fire_light.light_energy = 2.6 + sin(uptime_sec * 11.0) * 0.35 + sin(uptime_sec * 27.0) * 0.25
 	if beacon_light != null:
 		beacon_light.light_energy = 2.8 if fmod(uptime_sec, 1.4) < 0.35 else 0.25
 
-	# Wave spawning & active snake count
 	var alive_snakes := 0
 	for c in world_root.get_children():
 		if c.has_method("take_damage") and c.state != SnakeScript.State.DEAD:
@@ -596,7 +582,6 @@ func _process(delta: float) -> void:
 			if wave_cooldown <= 0.0:
 				_start_wave(wave + 1)
 
-	# Pickups animation & collection
 	for pk in pickups:
 		var node: Node3D = pk["node"]
 		if pk["active"]:
