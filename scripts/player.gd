@@ -365,14 +365,12 @@ func _build_laser_dot() -> void:
     laser_line.top_level = true
     add_child(laser_line)
 
-func _unhandled_input(event: InputEvent) -> void:
-    if is_dead or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+func apply_mouse_delta(rel: Vector2) -> void:
+    if is_dead:
         return
-    if event is InputEventMouseMotion:
-        var rel: Vector2 = event.relative
-        var sens := mouse_sens * (0.68 if is_aiming else 1.0)
-        aim_yaw -= rel.x * sens
-        aim_pitch = clampf(aim_pitch - rel.y * sens, -1.32, 1.32)
+    var sens := mouse_sens * (0.68 if is_aiming else 1.0)
+    aim_yaw -= rel.x * sens
+    aim_pitch = clampf(aim_pitch - rel.y * sens, -1.32, 1.32)
 
 func _physics_process(delta: float) -> void:
     if is_dead:
